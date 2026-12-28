@@ -50,6 +50,8 @@ def ingest(owner,name,content,convention,repeat):
             db.add_all(raws)
             db.flush()
             b.summary={'rows':len(rows),'extra':extra}
+            from .workflow import process
+            process(db,b,raws)
             b.state='completed'
     except Exception as exc:
         with Session.begin() as db:
