@@ -1,9 +1,20 @@
-<!doctype html><title>PropTrust</title><h1>Import properties</h1>
-{{error}}
-<form method="post" action="/import" enctype="multipart/form-data">
-<input name="file" type="file" accept=".csv"><button>Upload CSV</button>
-<button name="sample" value="true">Load sample</button>
-<label><input type="checkbox" name="convention">Confirm day-month-year for dashes and month/day/year for slashes on year-last dates</label>
-<label><input type="checkbox" name="repeat">Confirm repeat import</label>
-</form>
-{% for b in batches %}<p>{{b.name}} {{b.state}} {{b.summary.rows}} {{b.error}}</p>{% endfor %}
+{% extends 'base.html' %}{% block body %}
+<div class="eyebrow">Data workspace</div><h1>Import properties</h1>
+<p>Check a listing file for errors, resolve conflicting values and export trusted properties.</p>
+<form class="panel pad" action="/import" method="post" enctype="multipart/form-data">
+<div class="grid2">
+<div class="drop"><svg width="42" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M18 24V5m-8 8 8-8 8 8M5 22v8h26v-8"/></svg>
+<h2>Choose a property CSV</h2><p>UTF-8 · Up to {{(limit/1048576)|round(1)}} MB</p>
+<input type="file" name="file" accept=".csv" aria-label="CSV file"><button>Upload CSV →</button></div>
+<aside><div class="eyebrow">Try the workflow</div><h2>Start with sample data</h2>
+<p>Explore synthetic listings with inconsistent addresses, missing values and conflicting prices.</p>
+<button class="secondary" name="sample" value="true">Load sample dataset →</button>
+<details><summary>Required CSV headers</summary><p>address, city, state, list_price, sqft, property_type, source</p></details></aside></div>
+<hr><label><input type="checkbox" name="convention"> I confirm year-last dates use DD-MM-YYYY and MM/DD/YYYY. Otherwise ambiguous dates go to review.</label>
+<label><input type="checkbox" name="repeat"> Allow a repeated file as a separate import.</label></form>
+<div class="row"><h2>Import history</h2><span>{{batches|length}} batches</span></div>
+<section class="panel">{% for x in batches %}
+<div class="entry row"><div><strong>{{x.name}}</strong><small>#{{x.id}} · {{x.created.strftime('%d %b %Y · %H:%M %Z')}} · {{x.summary.rows or 0}} rows</small></div>
+{% if x.state=='completed' %}<a href="/b/{{x.id}}">Open report →</a>{% else %}<span class="warn">{{x.state|capitalize}} {{x.error}}</span>{% endif %}</div>
+{% else %}<div class="empty">Your first import report will appear here.</div>{% endfor %}</section>
+{% endblock %}

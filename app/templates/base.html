@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PropTrust · Property data quality</title>
+<link rel="stylesheet" href="/static/site.css"><script src="/static/site.js" defer></script></head>
+<body><header><div class="wrap row"><a class="brand" href="/"><svg viewBox="0 0 40 40" width="35" aria-hidden="true"><path d="M4 17 20 4l16 13v17H4Z" fill="#49d6bc"/><path d="m12 21 6 6 11-13" stroke="#122536" stroke-width="4" fill="none"/></svg>PropTrust</a>
+{% if b %}<nav>{% for key,title in [('overview','Overview'),('review','Review queue'),('clean','Clean records')] %}<a class="{{'active' if tab==key}}" href="/b/{{b.id}}?tab={{key}}">{{title}}</a>{% endfor %}</nav>{% endif %}
+<a href="/" class="light">{{'+ New import' if b else 'Property data quality'}}</a></div></header>
+<main class="wrap">
+{% if error %}<div class="alert" role="alert">{{error}}</div>{% endif %}
+{% if notice %}<div class="success" role="status">{{notice}}</div>{% endif %}
+{% block body %}{% endblock %}</main>
+<footer class="wrap">PropTrust &nbsp; / &nbsp; Synthetic data only · Your imports are tied to this browser.</footer></body></html>
