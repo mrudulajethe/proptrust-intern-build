@@ -7,7 +7,17 @@ from collections import Counter, defaultdict
 from sqlalchemy import select
 
 from .db import Affected, Event, Issue, Link, Property, Raw
-from .rules import FIELDS, Finding, conflicts, groups, key, normalize, strong
+from .rules import (
+    FIELDS,
+    Finding,
+    address,
+    comparison,
+    conflicts,
+    groups,
+    key,
+    normalize,
+    strong,
+)
 
 
 def event(db, p, ids, actor, action, old, new, reason):
@@ -75,7 +85,11 @@ def build(db, b, raws, prepared, actor="system", reason=""):
         for k in FIELDS
     }
     lineage = {
-        k: [i for i, r in zip(ids, rows) if r[k] and r[k] == v]
+        k: [
+            i
+            for i, r in zip(ids, rows)
+            if r[k] and comparison(k, r[k]) == comparison(k, v)
+        ]
         for k, v in values.items()
     }
     multi = len(ids) > 1
@@ -113,7 +127,7 @@ def build(db, b, raws, prepared, actor="system", reason=""):
                     "Normalize " + k,
                     {k: original},
                     {k: v},
-                    "v1.1 · canonical " + k + " format",
+                    "v1.2 · canonical " + k + " format",
                 )
                 if format_finding(k, original, v):
                     finding(
@@ -192,7 +206,7 @@ def build(db, b, raws, prepared, actor="system", reason=""):
             "Validate",
             {},
             {"status": p.status},
-            "v1.1 · checked required fields, types and plausibility",
+            "v1.2 · checked required fields, types and plausibility",
         )
     if actor != "system":
         p.status = "review"
@@ -230,7 +244,7 @@ def process(db, b, raws):
     }
 
 
-def snapshot(db, b, initial=False):
+def snapshot(db, b, initial=False, current=None):
     rows = db.execute(
         select(Issue.id, Issue.code, Issue.state, Affected.raw)
         .join(Affected, Affected.issue == Issue.id)
@@ -250,6 +264,13 @@ def snapshot(db, b, initial=False):
             .where(Property.batch == b.id, Property.status == "rejected")
         )
     )
+    # Policy rechecks belong only in the live report, never the frozen snapshots.
+    if current is not None:
+        for prop, raws, issues, _ in current:
+            for f in issues:
+                if isinstance(f, Finding):
+                    findings[(prop.id, f.code)] = f.code
+                    affected.update(r.id for r in raws)
     return dict(
         counts=dict(Counter(findings.values())),
         affected=len(affected),
@@ -272,9 +293,32 @@ def opened(db, p):
     ).all()
 
 
+def split_reason(raws):
+    """These groups can be inspected together but cannot share one decision."""
+    if sum(not raw.source.strip() for raw in raws) > 1:
+        return "Separate these rows to identify each missing source independently."
+    units = {address(raw.fields["address"]).partition(" UNIT ")[2] for raw in raws}
+    if len(units - {""}) > 1:
+        return "Distinct units cannot be consolidated. Keep these records separate."
+    return ""
+
+
 def check_collision(db, p, row):
+    # An unchanged key can still collide after another candidate was edited.
+    # Allow separate listing events only for members of an explicit split.
+    siblings = set()
     if identity(row) == p.identity:
-        return
+        origin = db.scalar(select(Event).filter_by(prop=p.id, action="Keep separate"))
+        if origin and identity(origin.after) == p.identity:
+            siblings = set(
+                db.scalars(
+                    select(Link.prop).where(
+                        Link.raw.in_(select(Link.raw).where(Link.prop == p.id)),
+                        Link.active.is_(False),
+                    )
+                )
+            )
+
     street, c, s = key(row)
     for other in db.scalars(
         select(Property).where(
@@ -289,6 +333,13 @@ def check_collision(db, p, row):
             and street.partition(" UNIT ")[0] == a.partition(" UNIT ")[0]
             and (a == street or " UNIT " not in a or " UNIT " not in street)
         ):
+            if siblings and db.scalar(
+                select(Link.id).where(
+                    Link.prop.in_(siblings),
+                    Link.raw.in_(select(Link.raw).where(Link.prop == other.id)),
+                )
+            ):
+                continue
             raise ValueError(
                 "This change overlaps another property. Resolve the identity in a corrected import."
             )
@@ -321,6 +372,9 @@ def decide(db, b, p, action, edits, reason, actor):
         for f in db.scalars(select(Issue).filter_by(prop=p.id, state="excluded")):
             f.state = "open"
     elif action in ("save", "approve"):
+        required_split = split_reason([raw for _, raw in items])
+        if required_split:
+            raise ValueError(required_split)
         proposed = p.fields | edits
         row, issues = normalize(proposed, b.created.year, b.convention)
         if any(not r.source.strip() for _, r in items):
@@ -345,6 +399,17 @@ def decide(db, b, p, action, edits, reason, actor):
                 "Correct before approval: "
                 + ", ".join(f.code for f in issues if f.severity == "error")
             )
+        if action == "approve" and any(
+            f.severity == "warning"
+            and (
+                p.fields.get(f.field) != row.get(f.field)
+                or not any(x.code == f.code for x in active)
+            )
+            for f in issues
+        ):
+            raise ValueError(
+                "Save for review first, then check and acknowledge the new warnings."
+            )
         for f in active:
             f.state = (
                 "acknowledged"
@@ -352,7 +417,11 @@ def decide(db, b, p, action, edits, reason, actor):
                 else "resolved"
             )
         p.lineage = {
-            k: [r.id for l, r in items if v and l.normalized.get(k) == v]
+            k: [
+                r.id
+                for l, r in items
+                if v and comparison(k, l.normalized.get(k)) == comparison(k, v)
+            ]
             or (["manual"] if v else [])
             for k, v in row.items()
         }
@@ -395,19 +464,53 @@ def decide(db, b, p, action, edits, reason, actor):
     )
 
 
-def eligible(b, p, blocking, source_rows):
-    if (
-        b.state != "completed"
-        or p.status not in ("ready", "approved")
-        or blocking
-        or not source_rows
-    ):
-        return False
+def recheck(b, p, source_rows, approval):
+    """Check the current policy against the exact last approved values."""
+    if not source_rows:
+        return [Finding("error", "source", "lost_lineage", "Source rows are missing.")]
+    required_split = split_reason(source_rows)
+    if required_split:
+        return [Finding("conflict", "address", "split_required", required_split)]
     row, issues = normalize(p.fields, b.created.year, b.convention)
+    if any(p.fields.get(k) != v for k, v in row.items()):
+        issues.append(
+            Finding(
+                "error",
+                "review",
+                "changed_format",
+                "Save the current normalized representation.",
+            )
+        )
+    if (
+        any(not r.source.strip() for r in source_rows)
+        and not (p.fields.get("source") or "").strip()
+    ):
+        issues.append(
+            Finding("error", "source", "missing_source", "Identify the source.")
+        )
+    return [
+        f
+        for f in issues
+        if not (
+            f.severity == "warning"
+            and p.status == "approved"
+            and f.code in approval.get("acknowledged", [])
+            and approval.get("values", {}).get(f.field) == row.get(f.field)
+        )
+    ]
+
+
+def current_issues(b, p, blocking, source_rows, approval):
+    if p.status in ("ready", "approved") and not blocking:
+        return recheck(b, p, source_rows, approval or {})
+    return blocking
+
+
+def eligible(b, p, blocking, source_rows, approval=None):
     return (
-        all(p.fields.get(k) == v for k, v in row.items())
-        and all(r.source.strip() or p.fields.get("source") for r in source_rows)
-        and all(f.severity == "warning" and p.status == "approved" for f in issues)
+        b.state == "completed"
+        and p.status in ("ready", "approved")
+        and not current_issues(b, p, blocking, source_rows, approval)
     )
 
 
@@ -432,15 +535,25 @@ def inventory(db, b):
         .where(Property.batch == b.id, Issue.state == "open")
     ):
         problems[f.prop].append(f)
-    return [
-        (
-            p,
-            sources[p.id],
-            problems[p.id],
-            eligible(b, p, problems[p.id], sources[p.id]),
+    approvals = dict(
+        db.execute(
+            select(Event.prop, Event.after)
+            .where(Event.batch == b.id, Event.action == "approve")
+            .distinct(Event.prop)
+            .order_by(Event.prop, Event.id.desc())
+        ).all()
+    )
+    result = []
+    for p in props:
+        raws = sources[p.id]
+        ok = eligible(b, p, problems[p.id], raws, approvals.get(p.id))
+        issues = (
+            problems[p.id]
+            if ok
+            else current_issues(b, p, problems[p.id], raws, approvals.get(p.id))
         )
-        for p in props
-    ]
+        result.append((p, raws, issues, ok))
+    return result
 
 
 def safe(value):

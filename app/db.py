@@ -38,7 +38,7 @@ class Batch(Base):
     state: M[str] = col(default="processing")
     error: M[str] = col(default="")
     convention: M[bool]
-    rules: M[str] = col(default="1.1")
+    rules: M[str] = col(default="1.2")
     summary: M[dict] = col(default=dict)
 
 

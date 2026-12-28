@@ -1,0 +1,20 @@
+record_id,id,address,city,state,zip,property_type,beds,baths,sqft,list_price,status,source,listed_date,notes
+U1,X,10 Oak St Apt 1,Boston,MA,02108,Duplex,2,1,900,300000,Active,West,2025-10-15,unit one
+U2,X,10 Oak Street Unit 2,Boston,MA,02108,Duplex,2,1,900,300000,Active,West,2025-10-15,unit two
+U0,X,10 Oak St,Boston,MA,02108,Duplex,2,1,900,300000,Active,East,2025-10-15,unit unspecified
+P1,X,20 Elm Ave,Boston,MA,02108,Duplex,2,1,900,300000,Active,West,2025-10-15,price A
+P2,Y,20 Elm Avenue,Boston,MA,02108,Duplex,2,1,900,330000,Active,East,2025-10-15,price B
+D1,X,30 Bay Dr,Boston,MA,02108,Duplex,2,1,900,300000,Active,East,04/05/2025,ambiguous
+D2,X,31 Bay Dr,Boston,MA,02108,Duplex,2,1,900,300000,Active,East,2025-02-29,impossible
+N1,X,40 Ash Rd,Boston,MA,02108,Duplex,2,1,900,"$32,00",Active,East,2025-10-15,bad grouping
+N2,X,41 Ash Rd,Boston,MA,02108,Duplex,2,1,1e3,300000,Active,East,2025-10-15,exponent
+N3,X,42 Ash Rd,Boston,MA,02108,Duplex,2,1,900,12,Active,East,2025-10-15,extreme
+M1,X,50 Cedar Ct,Boston,MA,,Duplex,,1,,300000,Active,East,2025-10-15,three omissions
+C1,X,60 Birch Lane,Boston,MA,02108,Duplex,2,1,900,"$300,000",Active,West,2025-10-15,"  original, note  "
+C2,Y,60 BIRCH LN,Boston,MA,02108,Duplex,2,1,900,300000,Active,East,2025-10-15,equivalent
+A1,X,70 Pine St#8,Boston,MA,02108,Duplex,2,1,900,300000,Active,West,2025-10-15,compact
+A2,X,70 Pine St Apt 8,Boston,MA,02108,Duplex,2,1,900,300000,Active,East,2025-10-15,expanded
+B1,X,80 Unit 4,Boston,MA,02108,Duplex,2,1,900,300000,Active,West,2025-10-15,no street
+B2,X,80 Unit 4,Boston,MA,02108,Duplex,2,1,900,300000,Active,East,2025-10-15,no street
+S1,X,90 Spruce Blvd,Boston,MA,02108,Duplex,2,1,900,300000,Active,,2025-10-15,missing origin
+S2,X,90 Spruce Blvd,Boston,MA,02108,Duplex,2,1,900,300000,Active,,2025-10-15,missing origin

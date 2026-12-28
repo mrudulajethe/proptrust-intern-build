@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% block body %}
 <a href="/b/{{b.id}}?tab={{tab}}">← Back to records</a>
 <h1>{{p.fields.address or items[0][1].fields.address or 'Property #'~p.id}}</h1>
-<p>{{p.fields.city or ''}} {{p.fields.state or ''}} · {{items|length}} source rows · {{p.status|capitalize}} · <a href="#audit">Audit history</a></p>
+<p>{{p.fields.city or ''}} {{p.fields.state or ''}} · {{items|length}} source rows · {{"Needs review" if tab=="review" else p.status|capitalize}} · <a href="#audit">Audit history</a></p>
 {% if issues %}<section class="panel pad"><h2>Open findings</h2>
 {% for f in issues %}<div class="finding"><span class="tag {{f.severity}}">{{f.severity}}</span> <b>{{f.code|label}}</b> · {{f.detail}}</div>{% endfor %}</section>{% endif %}
 <section class="panel pad"><h2>Source comparison</h2><p>Original values are shown first. Arrows indicate normalization. Highlighted rows need attention.</p>
@@ -9,17 +9,18 @@
 {% for k in fields %}<tr class="{{'tint' if k in flagged}}"><th>{{k|label}}</th>{% for l,r in items %}<td><span class="raw">{{r.fields.get(k) or '—'}}</span>{% if k!='source' and l.normalized[k]!=r.fields.get(k) %}<small>→ {{l.normalized[k] or '—'}}</small>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
 <details><summary>Complete original rows</summary>{% for l,r in items %}<pre>{{r.fields|tojson(indent=2)}}</pre>{% endfor %}</details></section>
 <form method="post" class="panel pad"><input type="hidden" name="version" value="{{p.version}}">
-{% if p.status!='rejected' %}
-<h2>Property decision</h2><p>Choose each conflicting value or enter a correction. Use YYYY-MM-DD for dates. Approval confirms the identity, the displayed values and any remaining warnings.</p>
+{% if split_required and p.status!='rejected' %}<p class="alert">{{split_required}}</p>
+{% elif p.status!='rejected' %}
+<h2>Property decision</h2><p>Choose each conflicting value or enter a correction. Use YYYY-MM-DD for dates. Save edits that introduce new warnings for review before approving. Approval confirms the identity, the displayed values and any remaining warnings.</p>
 <div class="fields">{% for k in fields %}<label class="{{'tint' if k in flagged}}">{{k|label}}<input maxlength="2000" name="{{k}}" value="{{p.fields.get(k) or ''}}" id="field-{{k}}">
 {% if alternatives[k]|length>1 %}{% for v in alternatives[k] %}<button type="button" class="choice" data-target="field-{{k}}">{{v}}</button>{% endfor %}{% endif %}
 <small>{{'Source IDs ' ~ p.lineage[k]|join(', ') if p.lineage.get(k) else 'No selected source'}}</small></label>{% endfor %}</div>
 {% endif %}
 <label>Reason for decision<input required name="reason" maxlength="500" placeholder="Describe what you verified or why you made this change"></label>
 <div class="actions">{% if p.status=='rejected' %}<button name="action" value="reopen">Reopen</button>{% else %}
-<button name="action" value="approve">{{'Consolidate & approve' if items|length>1 else 'Approve'}}</button>
+{% if not split_required %}<button name="action" value="approve">{{'Consolidate & approve' if items|length>1 else 'Approve'}}</button>
 <button name="action" value="save" class="secondary">{{'Consolidate & save for review' if items|length>1 else 'Save for review'}}</button>
-{% if items|length>1 %}<button name="action" value="split" class="secondary">Keep all separate</button>{% endif %}
+{% endif %}{% if items|length>1 %}<button name="action" value="split" class="secondary">Keep all separate</button>{% endif %}
 <button name="action" value="reject" class="danger">Reject {{'group' if items|length>1 else 'property'}}</button>{% endif %}</div></form>
 <section class="panel pad" id="audit"><h2>Audit history</h2><p>Import #{{b.id}} · Rules {{b.rules}} · Date convention {{'confirmed' if b.convention else 'unconfirmed'}}</p>
 {% for e in events %}<details><summary>{{e.action|capitalize}} · {{e.actor}} · {{e.created.strftime('%Y-%m-%d %H:%M:%S %Z')}}</summary>

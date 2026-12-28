@@ -53,6 +53,8 @@ class Finding(NamedTuple):
 
 def address(value):
     s = " ".join(value.upper().split())
+    # Accept a compact terminal unit marker without stripping the unit itself.
+    s = re.sub(r"(?<=\S)#(?=[A-Z0-9-]+$)", " #", s)
     s = re.sub(
         r"\s+(?:(?:APT\.?|APARTMENT|UNIT)\s+|#)\s*#?\s*([A-Z0-9-]+)$", r" UNIT \1", s
     )
@@ -122,7 +124,10 @@ def normalize(row, year, confirmed=False):
         try:
             if k == "address":
                 v = address(v)
-                if not re.search(r"[A-Z]", v):
+                street = v.partition(" UNIT ")[0]
+                if not any(c.isalpha() for c in street) or re.fullmatch(
+                    r"[0-9]+[A-Z]?", street
+                ):
                     raise ValueError
                 if not re.fullmatch(r"[0-9]+[A-Z]? [^ ]+.*", v) or re.search(
                     r"\b(?:SUITE|STE|FLOOR|BLDG|APT|UNIT$)\b|#", v
@@ -136,6 +141,8 @@ def normalize(row, year, confirmed=False):
                         )
                     )
             elif k == "city":
+                if not any(c.isalpha() for c in v):
+                    raise ValueError
                 v = CITIES.get(v.lower(), v)
             elif k == "state":
                 v = v.upper()
@@ -221,7 +228,12 @@ def groups(rows):
 
 
 def conflicts(rows):
-    return {k for k in FIELDS if len({r[k] for r in rows if r[k]}) > 1}
+    # Use the same comparison semantics as the match key.
+    return {k for k in FIELDS if len({comparison(k, r[k]) for r in rows if r[k]}) > 1}
+
+
+def comparison(field, value):
+    return value.upper() if field == "city" and value else value
 
 
 def strong(rows):

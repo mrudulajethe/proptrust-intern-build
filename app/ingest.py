@@ -3,7 +3,7 @@ import hashlib
 import io
 import os
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from .db import Batch, Raw, Session
 
@@ -13,14 +13,35 @@ REQUIRED = set("address city state list_price sqft property_type source".split()
 COLUMNS = "record_id id address city state zip property_type beds baths sqft year_built lot_sqft list_price arv_estimate repair_estimate rent_estimate_monthly days_listed status source listed_date".split()
 
 
+def validate_quotes(text):
+    """csv.reader(strict=True) still accepts bare quotes inside unquoted fields."""
+    quoted = False
+    at_start = True
+    i = 0
+    while i < len(text):
+        char = text[i]
+        if char == '"':
+            if quoted and text.startswith('""', i):
+                i += 2
+                continue
+            if not quoted and not at_start:
+                raise ValueError("Unexpected quote inside an unquoted CSV field.")
+            quoted = not quoted
+        at_start = not quoted and char in ",\r\n"
+        i += 1
+
+
 def parse(content):
     if not content or len(content) > LIMIT or b"\x00" in content:
         raise ValueError("Empty, oversized or binary file.")
     try:
-        reader = csv.reader(
-            io.StringIO(content.decode("utf-8-sig"), newline=""), strict=True
-        )
-        headers = [s.strip().lower() for s in next(reader, [])]
+        decoded = content.decode("utf-8-sig")
+        validate_quotes(decoded)
+        reader = csv.reader(io.StringIO(decoded, newline=""), strict=True)
+        original = next(reader, [])
+        if any(len(h) > 2000 for h in original):
+            raise ValueError("Header fields cannot exceed 2,000 characters.")
+        headers = [s.strip().lower() for s in original]
         if REQUIRED - set(headers):
             raise ValueError(
                 "Missing headers: " + ", ".join(sorted(REQUIRED - set(headers)))
@@ -50,13 +71,18 @@ def ingest(owner, name, content, convention, repeat):
         raise ValueError("File exceeds the upload limit.")
     checksum = hashlib.sha256(content).hexdigest()
     with Session.begin() as db:
+        # Serialize the check and reservation, not unrelated files or workspaces.
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": owner + ":" + checksum},
+        )
         if not repeat and db.scalar(
-            select(Batch.id).filter_by(
-                owner=owner, checksum=checksum, state="completed"
-            )
+            select(Batch.id)
+            .filter_by(owner=owner, checksum=checksum)
+            .where(Batch.state.in_(["processing", "completed"]))
         ):
             raise ValueError(
-                "Already imported. Confirm repeat import to create a separate batch."
+                "Already imported or processing. Confirm repeat import to create a separate batch."
             )
         b = Batch(
             owner=owner,

@@ -17,7 +17,16 @@ from starlette.concurrency import run_in_threadpool
 from .db import Batch, Event, Property, Session, init_db
 from .ingest import LIMIT, ingest
 from .rules import FIELDS
-from .workflow import decide, export, inventory, links, opened, snapshot
+from .workflow import (
+    current_issues,
+    decide,
+    export,
+    inventory,
+    links,
+    opened,
+    snapshot,
+    split_reason,
+)
 
 
 @asynccontextmanager
@@ -141,19 +150,21 @@ def overview(
         b = batch_for(db, request, bid)
         data = inventory(db, b)
         ready = sum(x[-1] for x in data)
-        review = sum(p.status == "review" for p, *_ in data)
         rejected = sum(p.status == "rejected" for p, *_ in data)
-        current = snapshot(db, b)
+        review = len(data) - ready - rejected
+        current = snapshot(db, b, current=data)
         before, after = b.summary["initial"], b.summary["automatic"]
         codes = sorted(
             set(before["counts"]) | set(current["counts"]) | set(after["counts"])
         )
         filters = sorted(
-            {f.code for p, _, fs, _ in data if p.status == "review" for f in fs}
+            {f.code for p, _, fs, _ in data if p.status != "rejected" for f in fs}
         )
         results = []
         for p, rs, fs, ok in data:
-            if tab != ("clean" if ok else p.status):
+            if tab != (
+                "clean" if ok else "rejected" if p.status == "rejected" else "review"
+            ):
                 continue
             if issue and not any(f.code == issue for f in fs):
                 continue
@@ -217,7 +228,11 @@ def detail(request: Request, bid: int, pid: int, error: str = ""):
             )
             .order_by(Event.id.desc())
         ).all()
-        issues = opened(db, p)
+        raws = [r for _, r in items]
+        latest = next(
+            (e.after for e in events if e.action == "approve" and e.prop == pid), {}
+        )
+        issues = current_issues(b, p, opened(db, p), raws, latest)
         fields = FIELDS + (
             ["source"] if any(not r.source.strip() for _, r in items) else []
         )
@@ -229,7 +244,11 @@ def detail(request: Request, bid: int, pid: int, error: str = ""):
             )
             for k in fields
         }
-        tab = "clean" if p.status in ("ready", "approved") else p.status
+        tab = (
+            "rejected"
+            if p.status == "rejected"
+            else "review" if issues or p.status == "review" else "clean"
+        )
         return templates.TemplateResponse(
             request,
             "detail.html",
@@ -237,6 +256,7 @@ def detail(request: Request, bid: int, pid: int, error: str = ""):
                 b=b,
                 p=p,
                 items=items,
+                split_required=split_reason(raws),
                 events=events,
                 issues=issues,
                 fields=fields,
