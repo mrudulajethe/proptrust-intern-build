@@ -3,7 +3,7 @@
 A property operations analyst can compare conflicting listings, trace decisions to the original feeds and download only records that pass a documented policy.
 
 **Track 3 — Messy Property Data** · [Challenge](https://github.com/manpow/intern-build-challenge/blob/main/tracks/03-messy-property-data.md)  
-**[Open the live PropTrust demo](https://proptrust-demo.onrender.com/)** · [Deployment evidence](DEPLOYMENT.md#verified-deployment) · Walkthrough pending.
+**[Open the live PropTrust demo](https://proptrust-demo.onrender.com/)** · [Deployment evidence](DEPLOYMENT.md#verified-deployment) · [Assessment matrix and video outline](READINESS.md) · Recording pending.
 
 Choose **Load sample dataset**. Use synthetic inputs only. Render reports that the free database expires on January 27, 2027 at 03:50 UTC unless upgraded.
 
@@ -35,19 +35,26 @@ One Python 3.12 FastAPI process serves Jinja2 templates, CSS, small JavaScript c
 
 ## Running locally
 
-Use Python 3.12 and a running PostgreSQL 14+ server with permission to create databases and table triggers. From the repository root on macOS or Linux, using a local PostgreSQL role that can authenticate over localhost, run
+Use Python 3.12 and a running PostgreSQL 14+ server with permission to create databases and table triggers. With repository access and a local PostgreSQL role that can authenticate over localhost, run these commands on macOS or Linux. Skip the first two lines if already in the repository root.
 
 ```sh
+git clone https://github.com/mrudulajethe/proptrust-intern-build.git
+cd proptrust-intern-build
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 createdb proptrust
 createdb proptrust_test
 cp -n .env.example .env
+```
+
+Set the URLs in your private `.env` if your host, role, port or authentication differs. Existing environment variables take precedence. Start the server.
+
+```sh
 uvicorn app.main:app --host 127.0.0.1 --port 8031
 ```
 
-Set the URLs in your private `.env` if your host, role, port or authentication differs. Existing environment variables take precedence. Open [PropTrust](http://127.0.0.1:8031/) and [database health](http://127.0.0.1:8031/health). The health route queries the imports table.
+Open [PropTrust](http://127.0.0.1:8031/) and [database health](http://127.0.0.1:8031/health). The health route queries the imports table.
 
 | Variable | Meaning |
 |---|---|
@@ -96,4 +103,4 @@ See [AI_LOG.md](AI_LOG.md). The full interaction export and narrated walkthrough
 
 ## Known limitations
 
-This demo uses browser workspaces without authenticated user identity, retention controls or rate limiting. CSV processing is synchronous and the report loads a batch in memory. Large files or many simultaneous users need load testing, bulk inserts, pagination and resource controls. Matching is intentionally narrow. It cannot verify addresses externally, infer omitted apartments, partially split a group into user-defined subgroups, or reconstruct listing history. Interrupted workers can leave a processing entry requiring operator inspection. Future work includes authenticated review ownership, additional address fixtures and a guided partial-merge flow.
+This demo uses browser workspaces without authenticated user identity, retention controls or rate limiting. CSV processing is synchronous and the report loads a batch in memory. Large files or many simultaneous users need load testing, bulk inserts, database-side pagination and resource controls. Matching is intentionally narrow. It cannot verify addresses externally, infer omitted apartments, partially split a group into user-defined subgroups, or reconstruct listing history. Interrupted workers can leave a processing entry requiring operator inspection. Future work includes authenticated review ownership, additional address fixtures and a guided partial-merge flow.

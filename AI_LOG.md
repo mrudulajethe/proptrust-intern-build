@@ -2,7 +2,7 @@
 
 ## Tools I used
 
-OpenAI Codex (GPT-6) read the brief, profiled the data, proposed business rules, implemented the application, wrote tests, ran PostgreSQL checks and inspected the local application in a browser. The application itself uses deterministic Python rules.
+OpenAI Codex (GPT-6) read the brief, profiled the data, proposed business rules, implemented the application, wrote tests, ran PostgreSQL checks and inspected the UI, helped deploy on Render and checked the live workflow. The application itself uses deterministic Python rules.
 
 ## Three prompts that mattered
 
@@ -12,13 +12,13 @@ OpenAI Codex (GPT-6) read the brief, profiled the data, proposed business rules,
 
 ## Where the AI was wrong
 
-The first design favored the newest listing date without evidence that it was authoritative. The rules review exposed that all 30 candidate groups disagreed on listing date. The implemented rules leave conflicting dates unselected.
+The first design favored the newest listing date without evidence that it was authoritative. The rules review exposed that all 30 candidate groups had different listing date strings. The implemented rules leave conflicting dates unselected.
 
 The first browser run counted decimal padding and address case conversion as defects. That produced 1,353 initial findings and a 0% score. A clean synthetic regression test now checks that those display changes alone produce no defects. A fresh unconfirmed-date import showed 400 findings across 182 affected rows.
 
 ## How I verified the work
 
-Codex checked the seed file hashes against the official repository, ran 28 pytest cases against PostgreSQL and verified 28 passes with one test-client deprecation warning. The browser check covered loading the sample, reviewing a four-source property, viewing clean records at 390 px and reopening history after restarting the application. A later [adversarial review](REVIEW.md) found 16 failing checks on the original commit. After fixes, all 63 tests passed, including a fresh Python process reading an earlier decision. The UI pass added three checks for database-derived totals, decisions and pagination. Desktop and mobile browser checks included a synthetic CSV import, review and download. Deployment preparation brought the suite to 75 passes. A separate loopback smoke check retained the edited R0047 and all 33 exported records after restarting Uvicorn. The [live smoke test](DEPLOYMENT.md#verified-deployment) then verified the same correction and all 33 CSV rows across two Render deployments.
+Codex matched all four seed files to the official repository and rechecked the 20 reused IDs and 30 groups with differing source date strings. The [adversarial review](REVIEW.md) exposed 16 failing checks before fixes. A [clean-clone run](READINESS.md) passed 75 tests on PostgreSQL with one test-client warning. Browser checks covered desktop and phone widths. On Render, correcting fictional R0047 increased the export from 32 to 33 rows. The [redeploy check](DEPLOYMENT.md#verified-deployment) compared every exported row and verified the audit reason.
 
 ## What I did without AI
 

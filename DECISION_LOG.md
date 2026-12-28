@@ -22,14 +22,14 @@ No fuzzy matching, address API, cross-import master database or production accou
 
 ## What broke
 
-The local sandbox blocked PostgreSQL shared memory and socket access. An isolated project cluster and authorized local execution enabled database testing. Initial scoring penalized display formatting. The rule was corrected and a clean-input regression test added. The Blueprint API could not read the private repo. The signed-in Render dashboard loaded it and completed the deployment. One Starlette test-client deprecation warning remains.
+The local sandbox blocked PostgreSQL shared memory and socket access. An isolated project cluster and authorized local execution enabled database testing. Initial scoring penalized display formatting. The rule was corrected and a clean-input regression test added. The Blueprint API could not read the private repo. The signed-in Render dashboard loaded it and completed the deployment. The public demo accepts only the original sample CSV to limit data exposure. Run other synthetic files locally. One Starlette test-client deprecation warning remains.
 
 ## Hosting and cost
 
-The [live demo](https://proptrust-demo.onrender.com/) uses free Render web and PostgreSQL 18 plans. The database expires January 27, 2027 at 03:50 UTC unless upgraded. At 1,000 concurrent users, synchronous uploads, per-finding writes and full-batch reads would likely become bottlenecks.
+The [live demo](https://proptrust-demo.onrender.com/) uses free Render web and PostgreSQL 18 plans ($0/month while both remain on the free tier). The database expires January 27, 2027 at 03:50 UTC unless upgraded. At 1,000 concurrent users, synchronous uploads, per-finding writes and full-batch reads would likely become bottlenecks.
 
 ## If I had one more week
 
-1. Add reviewer authentication, ownership and retention controls for accountability.
-2. Support partial group separation and reassignment with preserved decision history.
-3. Load-test large imports and use bulk database writes and paginated reports where measured.
+1. Establish reviewer identity and retention controls first, so each subsequent decision is attributable.
+2. Allow partial group separation so one mismatch need not undo an otherwise useful group.
+3. Measure large imports before optimizing writes and reads, since no load test establishes the bottleneck yet.
