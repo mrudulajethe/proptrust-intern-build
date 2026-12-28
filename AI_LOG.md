@@ -32,4 +32,4 @@ Codex used Playwright to capture the live walkthrough and Pillow and FFmpeg to e
 
 ## Full history
 
-Pending attachment of the full Codex conversation, including this review and the walkthrough preparation.
+[Codex interaction transcript](AI_TRANSCRIPT.md) through submission preparation.

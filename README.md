@@ -7,6 +7,20 @@ A property operations analyst can compare conflicting listings, trace decisions 
 
 Choose **Load sample dataset**. Use synthetic inputs only. Render reports that the free database expires on January 27, 2027 at 03:50 UTC unless upgraded.
 
+## Manpow submission
+
+| Item | Details |
+|---|---|
+| Candidate | Mrudula. Full name, email, and résumé or LinkedIn are pending candidate confirmation. |
+| Track | Track 3 — Messy Property Data |
+| Deployed application | [PropTrust](https://proptrust-demo.onrender.com/). No demo login required. Choose **Load sample dataset**. |
+| Source repository | [mrudulajethe/proptrust-intern-build](https://github.com/mrudulajethe/proptrust-intern-build) |
+| Video walkthrough | [Unlisted YouTube walkthrough](https://youtu.be/nBHYCYFOZLE), 4:15, narrated by the candidate |
+| AI interaction history | [Codex conversation transcript](AI_TRANSCRIPT.md) |
+| Project logs | [AI log](AI_LOG.md) and [decision log](DECISION_LOG.md) |
+| 24-hour assessment window | Start, end, and timezone are pending candidate confirmation. The first recorded challenge prompt was December 27, 2026 at 8:38 p.m. CST (UTC−06:00). |
+| Actual focused work | Pending candidate confirmation. Conversation timestamps do not measure active work. |
+
 ## The problem
 
 The same address arrives with different prices, incomplete physical attributes and dates in several formats. An analyst needs to see what the application changed, what remains uncertain and which rows support a decision. Trust here means compliance with the export rules. An approved listing may still be wrong in the real world.
@@ -99,7 +113,7 @@ The [Render Blueprint](render.yaml) defines a Docker web service and private man
 
 ## AI usage
 
-See [AI_LOG.md](AI_LOG.md). The full interaction export remains outstanding.
+See [AI_LOG.md](AI_LOG.md). The [AI interaction transcript](AI_TRANSCRIPT.md) contains this project’s Codex conversation through submission preparation.
 
 ## Known limitations
 
