@@ -18,12 +18,12 @@ Choose **Load sample dataset**. Use synthetic inputs only. Render reports that t
 | Video walkthrough | [Unlisted YouTube walkthrough](https://youtu.be/nBHYCYFOZLE), 4:15, narrated by the candidate |
 | AI interaction history | [Codex conversation transcript](AI_TRANSCRIPT.md) |
 | Project logs | [AI log](AI_LOG.md) and [decision log](DECISION_LOG.md) |
-| 24-hour assessment window | Start, end, and timezone are pending candidate confirmation. The first recorded challenge prompt was December 27, 2026 at 8:38 p.m. CST (UTC−06:00). |
-| Actual focused work | Pending candidate confirmation. Conversation timestamps do not measure active work. |
+| 24-hour assessment window | Started December 27, 2026, at 7:38 p.m. CST (UTC−06:00) and ended with completed submission at 11:23 p.m. CST (UTC−06:00) |
+| Actual focused work | Included designing and writing prompts, recording audio and reviewing work done by AI. |
 
 ## The problem
 
-The same address arrives with different prices, incomplete physical attributes and dates in several formats. An analyst needs to see what the application changed, what remains uncertain and which rows support a decision. Trust here means compliance with the export rules. An approved listing may still be wrong in the real world.
+The same address arrives with different prices, incomplete physical attributes, and dates in several formats. An analyst needs to see what the application changed, what remains uncertain and which rows support a decision. Trust here means compliance with the export rules. An approved listing may still be wrong in the real world.
 
 ## What I built
 
