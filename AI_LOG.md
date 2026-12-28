@@ -2,7 +2,7 @@
 
 ## Tools I used
 
-OpenAI Codex (GPT-6) read the brief, profiled the data, proposed business rules, implemented the application, wrote tests, ran PostgreSQL checks and inspected the UI, helped deploy on Render and checked the live workflow. The application itself uses deterministic Python rules.
+I used OpenAI Codex (GPT-6) for data profiling, design review, implementation, PostgreSQL tests, browser checks, Render deployment and drafting the submission materials, including this log. The application itself uses deterministic Python rules.
 
 ## Three prompts that mattered
 
@@ -22,8 +22,10 @@ Codex matched all four seed files to the official repository and rechecked the 2
 
 ## What I did without AI
 
-The product owner selected Track 3, specified the stack, supplied the ten engineering principles and approved the implementation direction. The candidate should personally verify this account and describe any additional independent work before submission.
+I chose Track 3, specified the stack and set the rules for what a reviewer could trust. I required the original rows to stay unchanged, apartment numbers to survive matching and unresolved records to stay out of the export. I also asked for expected outcomes before running adversarial tests so we could judge the implementation against those rules.
+
+I wouldn’t let AI decide which source wins a price dispute. Three feeds could repeat the same mistake. On a team, I’d ask AI to surface the disagreement and test the export rules. I’d leave the decision to a reviewer who can cite evidence and record a reason.
 
 ## Full history
 
-The full conversation export has not been attached. Include this conversation and any other AI interactions in the submission. This summary is not a transcript.
+Pending attachment of the full Codex conversation, including this review and the walkthrough preparation.
