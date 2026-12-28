@@ -1,0 +1,9 @@
+<!doctype html><title>PropTrust</title><h1>Import properties</h1>
+{{error}}
+<form method="post" action="/import" enctype="multipart/form-data">
+<input name="file" type="file" accept=".csv"><button>Upload CSV</button>
+<button name="sample" value="true">Load sample</button>
+<label><input type="checkbox" name="convention">Confirm day-month-year for dashes and month/day/year for slashes on year-last dates</label>
+<label><input type="checkbox" name="repeat">Confirm repeat import</label>
+</form>
+{% for b in batches %}<p>{{b.name}} {{b.state}} {{b.summary.rows}} {{b.error}}</p>{% endfor %}
