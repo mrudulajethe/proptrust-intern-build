@@ -1,31 +1,73 @@
-{% extends 'base.html' %}{% block body %}
-<div class="eyebrow"><a href="/">Imports</a> / Import #{{b.id}}</div>
-<div class="row"><div><h1>{{{'overview':'Import overview','review':'Review queue','clean':'Clean records','rejected':'Rejected records'}[tab]}}</h1>
-<p>{{b.name}} · {{b.created.strftime('%d %b %Y')}} · <a href="/b/{{b.id}}?tab=rejected">{{rejected}} rejected</a></p></div>
-{% if tab=='overview' and review %}<a class="btn" href="?tab=review">Review {{review}} items →</a>{% elif tab in ['clean','overview'] and ready %}<a class="btn" href="/b/{{b.id}}/export">↓ Export {{ready}} properties</a>{% endif %}</div>
+{% extends 'base.html' %}
+{% set heading={'overview':'Import overview','review':'Review queue','clean':'Clean records','rejected':'Rejected records'}[tab] %}
+{% block title %}{{heading}}{% endblock %}
+{% block body %}
+<div class="eyebrow"><a href="/">Imports</a> / #{{b.id}}</div>
+<div class="row intro"><div><h1>{{heading}}</h1>
+<p>{{b.name}} · {{b.created.strftime('%d %b %Y')}}</p></div>
+{% if tab=='overview' or (tab=='clean' and ready) %}<div class="actions">
+{% if tab=='overview' and review %}<a class="btn" href="?tab=review">Review {{review}} {{'property' if review==1 else 'properties'}} →</a>{% endif %}
+{% if tab in ['clean','overview'] and ready %}<a class="btn {{'secondary' if tab=='overview' and review}}" href="/b/{{b.id}}/export">Export all {{ready}} · CSV</a>{% endif %}
+</div>{% endif %}</div>
 {% if tab=='overview' %}
-<section class="cards">{% for label,n,sub in [('Imported rows',b.summary.rows,'Original source records'),('Ready',ready,'Eligible for export'),('Needs review',review,'Open property decisions'),('Duplicate groups',before.counts.get('duplicate',0),'Detected on import')] %}
-<div class="panel stat"><b>{{label}}</b><strong>{{n}}</strong><small>{{sub}}</small></div>{% endfor %}</section>
-{% if b.summary.extra %}<p>Preserved only in raw data · {{b.summary.extra|join(', ')}}</p>{% endif %}
-<section class="panel pad"><h2>Input quality</h2><p>Share of {{b.summary.rows}} source rows without outstanding findings or rejection.</p>
+<section class="cards" aria-label="Import summary">
+<div class="stat"><span>Rows received</span><strong>{{b.summary.rows}}</strong><small>{{before.counts.get('duplicate',0)}} duplicate group{{'s' if before.counts.get('duplicate',0)!=1}}</small></div>
+<div class="stat"><span>Rows with issues</span><strong>{{before.affected}}</strong><small>{{before.findings}} initial finding{{'s' if before.findings!=1}}</small></div>
+<a class="stat pending" href="?tab=review"><span>Needs review ↗</span><strong>{{review}}</strong><small>Properties pending</small></a>
+<a class="stat ready" href="?tab=clean"><span>Ready to export ↗</span><strong>{{ready}}</strong><small>Trusted properties</small></a>
+</section>
+<div class="row note"><span>{{b.summary.rows}} original row{{'s' if b.summary.rows!=1}} preserved · {{total}} {{'property' if total==1 else 'properties'}} after grouping</span><a href="?tab=rejected">{{rejected}} rejected</a></div>
+{% if b.summary.extra %}<p>Only in original rows · {{b.summary.extra|join(', ')}}</p>{% endif %}
+<div class="report">
+<section class="panel pad"><h2>Automatic corrections</h2>
+<p>{{before.findings-after.findings}} of {{before.findings}} findings resolved automatically</p>
+{% for code,n in fixes|dictsort(by='value',reverse=true) if n>0 %}
+<div class="fix"><span>{{'Duplicate groups consolidated' if code=='duplicate' else code|label}}</span><progress max="{{before.findings}}" value="{{n}}" aria-label="{{code|label}} corrected"></progress><b>{{n}}</b></div>
+{% else %}<p class="empty">No automatic corrections were needed or possible.</p>{% endfor %}
+</section>
+<section class="panel pad"><h2>What needs attention</h2>
+<p>{{current.findings}} open finding{{'s' if current.findings!=1}} across {{review}} {{'property' if review==1 else 'properties'}}</p>
+{% for code,n in current.counts|dictsort(by='value',reverse=true) %}
+{% if loop.index<=4 %}<a class="row attention" href="?tab=review&amp;issue={{code}}">{{code|label}} <span>{{n}} →</span></a>{% endif %}
+{% else %}<p class="empty">No pending decisions. <a href="?tab=clean">View clean records</a></p>{% endfor %}
+{% if current.counts|length>4 %}<a class="more" href="#breakdown">See all issue types ↓</a>{% endif %}
+</section>
+</div>
+<section class="panel pad"><h2>Source row quality</h2><p>Share of the {{b.summary.rows}} input rows without unresolved findings or rejection.</p>
 <div class="meters">{% for title,s in [('Before cleaning',before),('After automation',after),('Current',current)] %}
-{% set score=100*(1-s.affected/b.summary.rows) %}<div><div class="row"><b>{{title}}</b><strong>{{score|round(1)}}%</strong></div><progress max="100" value="{{score}}"></progress><small>{{s.affected}} affected rows · {{s.findings}} findings</small></div>{% endfor %}</div></section>
-<section class="panel"><div class="pad"><h2>Findings by issue</h2><p>One row can have several findings. A duplicate group counts once. {% if before.findings %}Automation resolved {{before.findings-after.findings}} of {{before.findings}} initial findings ({{(100*(1-after.findings/before.findings))|round(1)}}%).{% endif %}</p></div>
-<table><thead><tr><th>Issue</th><th>Before</th><th>After auto</th><th>Open now</th></tr></thead><tbody>
-{% for code in codes %}<tr><td>{{code|label}}</td>{% for s in [before,after,current] %}<td>{{s.counts.get(code,0)}}</td>{% endfor %}</tr>{% else %}<tr><td colspan="4">No problems found.</td></tr>{% endfor %}</tbody></table></section>
+{% set score=100*(1-s.affected/b.summary.rows) %}<div><div class="row"><b>{{title}}</b><strong>{{score|round(1)}}%</strong></div><progress max="100" value="{{score}}" aria-label="{{title}}"></progress><small>{{s.affected}} affected rows · {{s.findings}} findings</small></div>{% endfor %}</div></section>
+<section class="panel" id="breakdown"><div class="pad"><h2>Findings by issue</h2><p>A row can have several findings. Each duplicate group counts once.</p></div>
+<table class="counts" aria-label="Findings by issue"><thead><tr><th>Issue</th><th>Before</th><th>After auto</th><th>Open now</th></tr></thead><tbody>
+{% for code in codes %}<tr><td>{% if current.counts.get(code) %}<a href="?tab=review&amp;issue={{code}}">{{code|label}}</a>{% else %}{{code|label}}{% endif %}</td>{% for s in [before,after,current] %}<td>{{s.counts.get(code,0)}}</td>{% endfor %}</tr>{% else %}<tr><td colspan="4">No problems found.</td></tr>{% endfor %}</tbody></table></section>
 {% if b.summary.sources %}
-<section class="panel"><div class="pad"><h2>Quality by source</h2><p>Original rows passing format and validation checks, excluding cross-source conflicts and duplicate matches.</p></div>
-<table><thead><tr><th>Source</th><th>Rows</th><th>Affected</th><th>Pass rate</th></tr></thead><tbody>
+<section class="panel"><div class="pad"><h2>Quality by source</h2><p>Original rows passing format and validation checks, excluding duplicates and disagreements between sources.</p></div>
+<table class="counts" aria-label="Source quality"><thead><tr><th>Source</th><th>Rows</th><th>Affected</th><th>Pass rate</th></tr></thead><tbody>
 {% for name,stats in b.summary.sources.items() %}<tr><td>{{name}}</td><td>{{stats.rows}}</td><td>{{stats.affected}}</td><td>{{(100*(1-stats.affected/stats.rows))|round(1)}}%</td></tr>{% endfor %}
 </tbody></table></section>{% endif %}
 {% else %}
-<form class="filters"><input type="hidden" name="tab" value="{{tab}}"><input type="search" name="q" value="{{q}}" placeholder="Search address, source or ID" aria-label="Search">
-{% if tab=='review' %}<select name="issue" aria-label="Issue type"><option value="">All issues</option>{% for f in filters %}<option value="{{f}}" {{'selected' if issue==f}}>{{f|label}}</option>{% endfor %}</select>{% endif %}
-<button>Search</button><a href="?tab={{tab}}">Reset</a></form>
-<p>{{results|length}} results · {{ready}} of {{total}} property candidates exportable · {{review}} pending · {{rejected}} rejected</p>
-<section class="panel"><table class="listing"><thead><tr><th>Property</th><th>List price</th><th>Source lineage</th><th>{{'Findings' if tab=='review' else 'Status'}}</th><th></th></tr></thead><tbody>
-{% for p,rs,fs in results %}<tr><td><a href="/b/{{b.id}}/p/{{p.id}}">{{p.fields.address or rs[0].fields.address or 'Missing address'}}</a><small>{{p.fields.city or '—'}}, {{p.fields.state or '—'}} {{p.fields.zip or ''}}</small></td>
-<td>{{p.fields.list_price or '—'}}</td><td>{{rs|map(attribute='source')|unique|join(', ')}}<small>{{rs|length}} source row{{"s" if rs|length!=1}}</small></td>
-<td>{% for f in fs[:2] %}<span class="tag {{f.severity}}">{{f.code|label}}</span>{% else %}{{p.status|capitalize}}{% endfor %}{% if fs|length>2 %} +{{fs|length-2}}{% endif %}</td>
-<td><a href="/b/{{b.id}}/p/{{p.id}}">{{'Review' if tab=='review' else 'Inspect'}} →</a></td></tr>
-{% else %}<tr><td colspan="5" class="empty">No records in this view.</td></tr>{% endfor %}</tbody></table></section>{% endif %}{% endblock %}
+<form class="filters" data-loading="Finding properties…"><input type="hidden" name="tab" value="{{tab}}">
+<label>Search properties<input type="search" name="q" value="{{q}}" placeholder="Address, source or ID"></label>
+{% if tab=='review' %}<label>Issue type<select name="issue"><option value="">All issues</option>{% for f in filters %}<option value="{{f}}" {{'selected' if issue==f}}>{{f|label}}</option>{% endfor %}</select></label>{% endif %}
+<button>Search</button>{% if q or issue %}<a href="?tab={{tab}}">Reset</a>{% endif %}<div class="busy" role="status"></div></form>
+<div class="row note"><span>{{matches}} result{{'s' if matches!=1}} · {{review}} pending · {{ready}} ready · <a href="?tab=rejected">{{rejected}} rejected</a></span>
+{% if tab=='clean' and ready %}<span>CSV includes all ready properties, regardless of search.</span>{% endif %}</div>
+<section class="panel">
+{% if results %}
+<table class="listing" aria-label="{{heading}}"><thead><tr><th>Property</th><th>List price</th><th>Sources</th><th>{{'Issues' if tab=='review' else 'Status'}}</th><th>Action</th></tr></thead><tbody>
+{% for p,rs,fs in results %}
+{% set name=p.fields.address or rs[0].fields.address or 'Missing address' %}
+<tr><td><a href="/b/{{b.id}}/p/{{p.id}}">{{name}}</a><small>{{p.fields.city or '—'}}, {{p.fields.state or '—'}} {{p.fields.zip or ''}}</small></td>
+<td data-label="Price">{{p.fields.list_price|display('list_price') if p.fields.list_price else 'Disputed' if 'conflict_list_price' in fs|map(attribute='code') else 'Missing'}}</td>
+<td data-label="Sources">{{rs|map(attribute='source')|unique|join(', ') or p.fields.source or 'Unknown'}}<small>{{rs|length}} source row{{'s' if rs|length!=1}}</small></td>
+<td>{% for f in fs[:2] %}<span class="tag {{f.severity}}"><span class="sr">{{f.severity}} · </span>{{f.code|label}}</span>{% else %}<span class="tag {{tab}}">{{p.status|capitalize}}</span>{% endfor %}{% if fs|length>2 %} +{{fs|length-2}}{% endif %}</td>
+<td><a href="/b/{{b.id}}/p/{{p.id}}" aria-label="{{'Review' if tab=='review' else 'Inspect'}} {{name}}">{{'Review' if tab=='review' else 'Inspect'}} →</a></td></tr>
+{% endfor %}</tbody></table>
+{% if pages>1 %}<nav class="row entry" aria-label="Results pages">
+{% for n,word in [(page-1,'← Previous'),(page+1,'Next →')] %}{% if n>0 and n<=pages %}<a href="?{{urlencode(dict(tab=tab,q=q,issue=issue,page=n))}}">{{word}}</a>{% else %}<span></span>{% endif %}
+{% if loop.first %}Page {{page}} of {{pages}}{% endif %}{% endfor %}</nav>{% endif %}
+{% else %}
+<div class="empty">{% if q or issue %}<h2>No matching properties</h2><a href="?tab={{tab}}">Clear search and filters</a>
+{% elif tab=='review' %}<h2>Review complete</h2><a href="?tab=clean">View clean records →</a>
+{% elif tab=='clean' %}<h2>No properties ready to export</h2><a href="?tab={{'review' if review else 'rejected'}}">{{'Review pending properties' if review else 'Check rejected properties'}} →</a>
+{% else %}<h2>No rejected properties</h2><a href="?tab=overview">Return to the report →</a>{% endif %}</div>
+{% endif %}</section>{% endif %}{% endblock %}

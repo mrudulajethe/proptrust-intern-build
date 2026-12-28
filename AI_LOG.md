@@ -18,7 +18,7 @@ The first browser run counted decimal padding and address case conversion as def
 
 ## How I verified the work
 
-Codex checked the seed file hashes against the official repository, ran 28 pytest cases against PostgreSQL and verified 28 passes with one test-client deprecation warning. The browser check covered loading the sample, reviewing a four-source property, viewing clean records at 390 px and reopening history after restarting the application. A later [adversarial review](REVIEW.md) found 16 failing checks on the original commit. After fixes, all 63 tests passed, including a fresh Python process reading an earlier decision. Public deployment remains unverified.
+Codex checked the seed file hashes against the official repository, ran 28 pytest cases against PostgreSQL and verified 28 passes with one test-client deprecation warning. The browser check covered loading the sample, reviewing a four-source property, viewing clean records at 390 px and reopening history after restarting the application. A later [adversarial review](REVIEW.md) found 16 failing checks on the original commit. After fixes, all 63 tests passed, including a fresh Python process reading an earlier decision. The UI pass added three checks for database-derived totals, decisions and pagination. Desktop and mobile browser checks included a synthetic CSV import, review and download. Public deployment remains unverified.
 
 ## What I did without AI
 

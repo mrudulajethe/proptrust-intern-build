@@ -15,7 +15,8 @@ from sqlalchemy import select, text
 from starlette.concurrency import run_in_threadpool
 
 from .db import Batch, Event, Property, Session, init_db
-from .ingest import LIMIT, ingest
+from .ingest import LIMIT, ROWS, ingest
+from .presentation import choices, display, guidance, label
 from .rules import FIELDS
 from .workflow import (
     current_issues,
@@ -59,7 +60,9 @@ async def workspace(request: Request, call_next):
         if "content-length" not in request.headers:
             return Response("Content-Length required", status_code=411)
         if int(request.headers.get("content-length", "0")) > LIMIT + 65536:
-            return Response("Upload too large", status_code=413)
+            return await run_in_threadpool(
+                render_home, request, "File too large. Choose a smaller CSV.", 413
+            )
     response = await call_next(request)
     if not request.cookies.get("pt"):
         response.set_cookie(
@@ -76,12 +79,19 @@ async def workspace(request: Request, call_next):
 
 @app.get("/")
 def home(request: Request, error: str = ""):
+    return render_home(request, error)
+
+
+def render_home(request, error="", status=200):
     with Session() as db:
         batches = db.scalars(
             select(Batch).filter_by(owner=request.state.owner).order_by(Batch.id.desc())
         ).all()
         return templates.TemplateResponse(
-            request, "home.html", dict(batches=batches, error=error, limit=LIMIT)
+            request,
+            "home.html",
+            dict(batches=batches, error=error, limit=LIMIT, row_limit=ROWS),
+            status_code=status,
         )
 
 
@@ -106,20 +116,20 @@ def upload(
         with Session() as db:
             result = db.get(Batch, bid)
             return RedirectResponse(
-                "/b/" + str(bid) if result.state == "completed" else "/", 303
+                (
+                    "/b/" + str(bid)
+                    if result.state == "completed"
+                    else "/?" + urlencode({"error": result.error})
+                ),
+                303,
             )
     except ValueError as exc:
         return RedirectResponse("/?" + urlencode({"error": str(exc)}), 303)
 
 
 app.mount("/static", StaticFiles(directory=root / "static"), name="static")
-templates.env.filters["label"] = (
-    lambda s: s.replace("_", " ")
-    .capitalize()
-    .replace("zip", "ZIP")
-    .replace("Zip", "ZIP")
-    .replace("Sqft", "Sq ft")
-)
+templates.env.filters.update(label=label, display=display, guidance=guidance)
+templates.env.globals.update(urlencode=urlencode)
 
 
 def batch_for(db, request, bid, lock=False):
@@ -145,6 +155,7 @@ def overview(
     q: str = "",
     issue: str = "",
     notice: str = "",
+    page: int = 1,
 ):
     with Session() as db:
         b = batch_for(db, request, bid)
@@ -160,6 +171,8 @@ def overview(
         filters = sorted(
             {f.code for p, _, fs, _ in data if p.status != "rejected" for f in fs}
         )
+        if tab != "review":
+            issue = ""
         results = []
         for p, rs, fs, ok in data:
             if tab != (
@@ -177,7 +190,24 @@ def overview(
                 ).casefold()
             ):
                 continue
-            results.append((p, rs, fs))
+            distinct = {f.code: f for f in fs}
+            if issue in distinct:
+                distinct = {issue: distinct[issue], **distinct}
+            results.append((p, rs, list(distinct.values())))
+        page_size = 15
+        matches = len(results)
+        pages = max(1, (matches + page_size - 1) // page_size)
+        page = max(1, min(page, pages))
+        start = (page - 1) * page_size
+        fixes = {
+            k: before["counts"].get(k, 0) - after["counts"].get(k, 0) for k in codes
+        }
+        notices = {
+            "Approved": "Approved and included in the trusted export.",
+            "Separated": "Separated into individual properties for review.",
+            "Rejected": "Rejected and excluded from export.",
+            "Reopened": "Reopened for review. Approval is required before export.",
+        }
         return templates.TemplateResponse(
             request,
             "overview.html",
@@ -195,8 +225,13 @@ def overview(
                 current=current,
                 codes=codes,
                 filters=filters,
-                results=results,
-                notice=notice,
+                results=results[start : start + page_size],
+                matches=matches,
+                start=start,
+                page=page,
+                pages=pages,
+                fixes=fixes,
+                notice=notices.get(notice),
             ),
         )
 
@@ -215,7 +250,18 @@ def download(request: Request, bid: int):
 
 
 @app.get("/b/{bid}/p/{pid}")
-def detail(request: Request, bid: int, pid: int, error: str = ""):
+def detail(request: Request, bid: int, pid: int, saved: bool = False):
+    return render_detail(
+        request,
+        bid,
+        pid,
+        notice=(
+            "Saved for review. This property is excluded from export." if saved else ""
+        ),
+    )
+
+
+def render_detail(request, bid, pid, error="", draft=None, notice=""):
     with Session() as db:
         b = batch_for(db, request, bid)
         p = property_for(db, b, pid)
@@ -236,14 +282,21 @@ def detail(request: Request, bid: int, pid: int, error: str = ""):
         fields = FIELDS + (
             ["source"] if any(not r.source.strip() for _, r in items) else []
         )
-        alternatives = {
-            k: list(
-                dict.fromkeys(
-                    l.normalized.get(k) for l, r in items if l.normalized.get(k)
-                )
+        alternatives = choices(items, fields)
+        values = p.fields.copy()
+        reason = ""
+        if draft and str(p.version) == str(draft.get("version")):
+            values.update(
+                {
+                    k: draft[k]
+                    for k in fields
+                    if isinstance(draft.get(k), str) and len(draft[k]) <= 2000
+                }
             )
-            for k in fields
-        }
+            reason = str(draft.get("reason", ""))[:500]
+        flagged = {f.field for f in issues}
+        priority = [k for k in fields if k in flagged]
+        other = [k for k in fields if k not in flagged]
         tab = (
             "rejected"
             if p.status == "rejected"
@@ -258,7 +311,12 @@ def detail(request: Request, bid: int, pid: int, error: str = ""):
                 items=items,
                 split_required=split_reason(raws),
                 events=events,
-                issues=issues,
+                issues=list({f.code: f for f in issues}.values()),
+                priority=priority,
+                other=other,
+                values=values,
+                reason=reason,
+                notice=notice,
                 fields=fields,
                 alternatives=alternatives,
                 tab=tab,
@@ -298,7 +356,7 @@ def apply(request, bid, pid, form):
                 )
             decide(db, b, p, d.action, edits, d.reason, "reviewer-" + b.owner[:10])
         if d.action == "save":
-            return RedirectResponse(path, 303)
+            return RedirectResponse(path + "?saved=true", 303)
         return RedirectResponse(
             f"/b/{bid}?tab=review&notice="
             + {
@@ -315,4 +373,11 @@ def apply(request, bid, pid, form):
             if isinstance(exc, ValidationError)
             else str(exc)
         )
-        return RedirectResponse(path + "?" + urlencode({"error": msg}), 303)
+        if msg.startswith("Correct before approval: "):
+            msg = "Correct before approval: " + ", ".join(
+                label(k) for k in msg.split(": ", 1)[1].split(", ")
+            )
+        if msg.startswith("Choose a value for "):
+            field = msg.removeprefix("Choose a value for ").split()[0]
+            msg = f"Choose or enter a value for {label(field)}. You can also keep the records separate."
+        return render_detail(request, bid, pid, error=msg, draft=form)
