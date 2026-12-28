@@ -22,11 +22,11 @@ No fuzzy matching, address API, cross-import master database or production accou
 
 ## What broke
 
-The local sandbox blocked PostgreSQL shared memory and socket access. An isolated project cluster and authorized local execution enabled database testing. Initial scoring penalized display formatting. The rule was corrected and a clean-input regression test added. One Starlette test-client deprecation warning remains.
+The local sandbox blocked PostgreSQL shared memory and socket access. An isolated project cluster and authorized local execution enabled database testing. Initial scoring penalized display formatting. The rule was corrected and a clean-input regression test added. The Blueprint API could not read the private repo. The signed-in Render dashboard loaded it and completed the deployment. One Starlette test-client deprecation warning remains.
 
 ## Hosting and cost
 
-The local service ran against PostgreSQL 18. Render sign-in is pending. The free demo database expires after 30 days. There is no verified public URL or monthly hosting figure. At 1,000 concurrent users, synchronous uploads, per-finding writes and full-batch reads would likely become bottlenecks.
+The [live demo](https://proptrust-demo.onrender.com/) uses free Render web and PostgreSQL 18 plans. The database expires January 27, 2027 at 03:50 UTC unless upgraded. At 1,000 concurrent users, synchronous uploads, per-finding writes and full-batch reads would likely become bottlenecks.
 
 ## If I had one more week
 

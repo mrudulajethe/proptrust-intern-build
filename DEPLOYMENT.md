@@ -1,6 +1,18 @@
 # PropTrust public demo runbook
 
-This is a deployment plan. No public URL or successful remote deployment is recorded here.
+## Verified deployment
+
+[Public demo](https://proptrust-demo.onrender.com/) · [Health](https://proptrust-demo.onrender.com/health) · [Render service](https://dashboard.render.com/web/srv-dcotpccipgvc738q193g) · [Blueprint](https://dashboard.render.com/blueprint/exs-dcotooivcj2c739o1150)
+
+Render built and deployed [b471733](https://github.com/mrudulajethe/proptrust-intern-build/commit/b4717330d52a14a5f47aac9de0ee73b88ad57057) from the private main branch. Both resources used the free plan in Oregon. The web service has automatic code deploys off. Blueprint configuration sync is on. PostgreSQL 18 was available and the Blueprint reported in_sync. Render reports free database expiry at 2027-01-27 03:50 UTC.
+
+| Render deployment | Live at (UTC) | Observation |
+|---|---|---|
+| dep-dcotpckipgvc738q1a10 | 2026-12-28 03:51:48 | Initial Blueprint sync. Public health check and import succeeded. |
+| dep-dcotqd6c6qcc739ehgrg | 2026-12-28 03:53:46 | Same commit redeployed. Health, recorded decision and CSV comparison passed. |
+
+The live HTTP smoke script uploaded the original CSV without date confirmation and verified 187 input rows, 182 affected rows, 30 duplicate groups, 188 of 400 findings resolved, 88 pending and 32 ready. It opened R0047, set bedrooms to 3 as a synthetic correction and approved it. New requests confirmed its reason and 87 pending records. The CSV contained 33 properties. After the second deployment reached live, the same client verified the audit reason, approved value and equality of all 33 parsed CSV rows. The script exited successfully. A separate browser session opened the public URL, loaded the sample via the UI and saw the initial totals. Test cookies were not saved. New visitors receive separate workspaces.
+
 
 ## Render setup
 

@@ -3,7 +3,9 @@
 A property operations analyst can compare conflicting listings, trace decisions to the original feeds and download only records that pass a documented policy.
 
 **Track 3 — Messy Property Data** · [Challenge](https://github.com/manpow/intern-build-challenge/blob/main/tracks/03-messy-property-data.md)  
-**Live URL and walkthrough** are pending. Local execution and PostgreSQL tests have been verified. No public deployment or hosting cost has been verified.
+**[Open the live PropTrust demo](https://proptrust-demo.onrender.com/)** · [Deployment evidence](DEPLOYMENT.md#verified-deployment) · Walkthrough pending.
+
+Choose **Load sample dataset**. Use synthetic inputs only. Render reports that the free database expires on January 27, 2027 at 03:50 UTC unless upgraded.
 
 ## The problem
 
@@ -86,7 +88,7 @@ See the [adversarial review](REVIEW.md) for the 19-row fixture, original failure
 
 ## Deployment
 
-The [Render Blueprint](render.yaml) defines a Docker web service and private managed PostgreSQL database. Follow the [deployment runbook](DEPLOYMENT.md) for build and startup commands, environment configuration, baseline schema safety, access limitations and the restart smoke test. The public configuration accepts only the supplied synthetic CSV. Local development retains general CSV import. The image has not been built here and no public URL is verified.
+The [Render Blueprint](render.yaml) defines a Docker web service and private managed PostgreSQL database. Follow the [deployment runbook](DEPLOYMENT.md) for build and startup commands, environment configuration, baseline schema safety, access limitations and the restart smoke test. The public configuration accepts only the supplied synthetic CSV. Local development retains general CSV import. Render built the Docker image and served the demo successfully across two deployments.
 
 ## AI usage
 
