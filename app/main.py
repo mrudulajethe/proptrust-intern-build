@@ -1,5 +1,4 @@
 import hashlib
-import os
 import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,6 +13,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select, text
 from starlette.concurrency import run_in_threadpool
 
+from .config import SECURE_COOKIE, SYNTHETIC_ONLY
 from .db import Batch, Event, Property, Session, init_db
 from .ingest import LIMIT, ROWS, ingest
 from .presentation import choices, display, guidance, label
@@ -70,9 +70,14 @@ async def workspace(request: Request, call_next):
             token,
             httponly=True,
             samesite="strict",
-            secure=os.getenv("SECURE_COOKIE") == "true",
+            secure=SECURE_COOKIE,
             max_age=2592000,
         )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    )
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -90,7 +95,13 @@ def render_home(request, error="", status=200):
         return templates.TemplateResponse(
             request,
             "home.html",
-            dict(batches=batches, error=error, limit=LIMIT, row_limit=ROWS),
+            dict(
+                batches=batches,
+                error=error,
+                limit=LIMIT,
+                row_limit=ROWS,
+                synthetic_only=SYNTHETIC_ONLY,
+            ),
             status_code=status,
         )
 
@@ -112,6 +123,12 @@ def upload(
             data = file.file.read(LIMIT + 1)
         else:
             raise ValueError("Choose a CSV file first.")
+        if SYNTHETIC_ONLY:
+            name = "messy-properties.csv"
+            if data != (root.parent / "data" / name).read_bytes():
+                raise ValueError(
+                    "Public demo accepts only the original synthetic messy-properties.csv. Use Load sample dataset."
+                )
         bid = ingest(request.state.owner, name, data, convention, repeat)
         with Session() as db:
             result = db.get(Batch, bid)

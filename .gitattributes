@@ -1,0 +1,2 @@
+# Preserve the official input bytes used for the synthetic-only upload check.
+data/*.csv -text

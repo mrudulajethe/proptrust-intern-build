@@ -10,7 +10,7 @@ A property operations analyst receives conflicting listings from five feeds. Suc
 2. **Identity.** Compare normalized location and unit information. Supplied IDs crossed distinct addresses and fuzzy matching could merge neighboring properties.
 3. **Storage.** Preserve original bytes and immutable JSONB rows alongside canonical values. Overwriting the source would prevent later investigation.
 4. **Measurement.** Count affected source rows separately from findings and eligible candidates. Rejecting a record cannot improve input quality by removing it from the denominator.
-5. **Hosting.** Target one container and managed PostgreSQL on Railway. A separate frontend service adds deployment work. Local disk persistence alone would not demonstrate survival across redeploys.
+5. **Hosting.** The initial Railway plan changed to a Render Blueprint to configure one container, a managed database and private runtime connection in the same file. A separate frontend service adds deployment work. Local disk persistence alone would not demonstrate survival across redeploys.
 
 ## Assumptions
 
@@ -26,7 +26,7 @@ The local sandbox blocked PostgreSQL shared memory and socket access. An isolate
 
 ## Hosting and cost
 
-The local service ran against PostgreSQL 18. Railway access was unavailable. There is no verified public URL or monthly hosting figure. At 1,000 concurrent users, synchronous uploads, per-finding writes and full-batch reads would likely become bottlenecks.
+The local service ran against PostgreSQL 18. Render sign-in is pending. The free demo database expires after 30 days. There is no verified public URL or monthly hosting figure. At 1,000 concurrent users, synchronous uploads, per-finding writes and full-batch reads would likely become bottlenecks.
 
 ## If I had one more week
 

@@ -8,3 +8,13 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 .coverage
+*.pem
+*.key
+*.p12
+*.pfx
+*.pgpass
+.pgpass
+secrets/
+.render/
+.railway/
+*.cookies

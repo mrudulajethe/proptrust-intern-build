@@ -86,7 +86,7 @@ See the [adversarial review](REVIEW.md) for the 19-row fixture, original failure
 
 ## Deployment
 
-Use a Railway application service built from the Dockerfile and a persistent PostgreSQL service. Provide DATABASE_URL using the database service's private connection variable, set SECURE_COOKIE=true, and expose the app through HTTPS. The container binds the platform PORT and initializes tables on startup. Configure /health as the health path. Exclude local databases, .env and virtual environments from uploads. Never commit credentials. Verify public health, load a sample, make a decision, download CSV, redeploy and check the same workspace again. The Dockerfile has not been built here. No public service was provisioned.
+The [Render Blueprint](render.yaml) defines a Docker web service and private managed PostgreSQL database. Follow the [deployment runbook](DEPLOYMENT.md) for build and startup commands, environment configuration, baseline schema safety, access limitations and the restart smoke test. The public configuration accepts only the supplied synthetic CSV. Local development retains general CSV import. The image has not been built here and no public URL is verified.
 
 ## AI usage
 

@@ -1,20 +1,23 @@
 import os
 from datetime import datetime
 
-from dotenv import load_dotenv
-from sqlalchemy import DateTime, ForeignKey, UniqueConstraint, create_engine, func
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    UniqueConstraint,
+    create_engine,
+    func,
+    inspect,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.orm import Mapped as M
 from sqlalchemy.orm import mapped_column as col
 from sqlalchemy.orm import sessionmaker
 
-load_dotenv()
-url = (
-    os.environ["DATABASE_URL"]
-    .replace("postgres://", "postgresql://", 1)
-    .replace("postgresql://", "postgresql+psycopg://", 1)
-)
+from .config import PRODUCTION, postgres_url
+
+url = postgres_url(os.getenv("DATABASE_URL"), PRODUCTION)
 engine = create_engine(url, pool_pre_ping=True, hide_parameters=True)
 Session = sessionmaker(engine, expire_on_commit=False)
 
@@ -100,11 +103,47 @@ class Event(Base):
 
 
 def init_db():
+    """Serialize the baseline installation and reject unsupported schema versions."""
+
     with engine.begin() as conn:
+        conn.exec_driver_sql("SET LOCAL lock_timeout = '15s'")
         conn.exec_driver_sql("SELECT pg_advisory_xact_lock(7352241)")
-        Base.metadata.create_all(conn)
         conn.exec_driver_sql(
-            """CREATE OR REPLACE FUNCTION immutable_row() RETURNS trigger
+            """CREATE TABLE IF NOT EXISTS proptrust_schema (
+            singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+            version integer NOT NULL
+        )"""
+        )
+        version = conn.exec_driver_sql(
+            "SELECT version FROM proptrust_schema"
+        ).scalar_one_or_none()
+        if version not in (None, 1):
+            raise RuntimeError("Unsupported PropTrust schema revision")
+        if version is None:
+            Base.metadata.create_all(conn)
+        # Earlier development databases had the same tables but no version marker.
+        inspector = inspect(conn)
+        for table in Base.metadata.sorted_tables:
+            if not inspector.has_table(table.name) or set(table.columns.keys()) != {
+                c["name"] for c in inspector.get_columns(table.name)
+            }:
+                raise RuntimeError(
+                    f"Schema drift in {table.name}. Apply a reviewed migration."
+                )
+        if version == 1:
+            protected = conn.exec_driver_sql(
+                """SELECT count(*) FROM pg_trigger
+                WHERE tgname='protect' AND tgenabled IN ('O','A')
+                AND tgrelid IN ('raw_records'::regclass,'audit_events'::regclass,'imports'::regclass)
+                AND tgfoid='proptrust_immutable_row()'::regprocedure"""
+            ).scalar_one()
+            if protected != 3:
+                raise RuntimeError(
+                    "Missing evidence protection. Check database migrations."
+                )
+            return
+        conn.exec_driver_sql(
+            """CREATE OR REPLACE FUNCTION proptrust_immutable_row() RETURNS trigger
         LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Immutable evidence'; END $$"""
         )
         for table, operations in [
@@ -114,5 +153,6 @@ def init_db():
         ]:
             conn.exec_driver_sql(
                 f"""CREATE OR REPLACE TRIGGER protect BEFORE {operations}
-                ON {table} FOR EACH ROW EXECUTE FUNCTION immutable_row()"""
+                ON {table} FOR EACH ROW EXECUTE FUNCTION proptrust_immutable_row()"""
             )
+        conn.exec_driver_sql("INSERT INTO proptrust_schema(version) VALUES (1)")

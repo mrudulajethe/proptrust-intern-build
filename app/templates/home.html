@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% block body %}
 <h1>Import properties</h1>
-<p>Check a CSV, review uncertain listings and export trusted properties.</p>
+{% if synthetic_only %}<p>Public demo · Load the synthetic sample or upload the identical original messy-properties.csv. Use fictional values and reasons only.</p>{% else %}<p>Check a CSV, review uncertain listings and export trusted properties.</p>{% endif %}
 <form class="panel pad import" action="/import" method="post" enctype="multipart/form-data" data-loading="Checking rows and matching properties…">
 <div class="grid2">
 <div class="drop">
