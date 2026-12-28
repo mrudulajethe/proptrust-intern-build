@@ -26,6 +26,10 @@ I chose Track 3, specified the stack and set the rules for what a reviewer could
 
 I wouldn’t let AI decide which source wins a price dispute. Three feeds could repeat the same mistake. On a team, I’d ask AI to surface the disagreement and test the export rules. I’d leave the decision to a reviewer who can cite evidence and record a reason.
 
+## Walkthrough production
+
+Codex used Playwright to capture the live walkthrough and Pillow and FFmpeg to edit it. The first draft used the macOS Reed synthetic voice. I recorded six sections in my own voice for the submission version. Codex used faster-whisper locally to time captions, balanced the audio levels and uploaded the 4:15 video to YouTube as unlisted. [Watch the submission walkthrough](https://youtu.be/nBHYCYFOZLE).
+
 ## Full history
 
 Pending attachment of the full Codex conversation, including this review and the walkthrough preparation.

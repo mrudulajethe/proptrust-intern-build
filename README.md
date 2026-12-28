@@ -3,7 +3,7 @@
 A property operations analyst can compare conflicting listings, trace decisions to the original feeds and download only records that pass a documented policy.
 
 **Track 3 — Messy Property Data** · [Challenge](https://github.com/manpow/intern-build-challenge/blob/main/tracks/03-messy-property-data.md)  
-**[Open the live PropTrust demo](https://proptrust-demo.onrender.com/)** · [Deployment evidence](DEPLOYMENT.md#verified-deployment) · [Assessment matrix and video outline](READINESS.md) · Recording pending.
+**[Open the live PropTrust demo](https://proptrust-demo.onrender.com/)** · [Deployment evidence](DEPLOYMENT.md#verified-deployment) · [Assessment matrix and video outline](READINESS.md) · **[Watch the narrated walkthrough](https://youtu.be/nBHYCYFOZLE)** (4:15).
 
 Choose **Load sample dataset**. Use synthetic inputs only. Render reports that the free database expires on January 27, 2027 at 03:50 UTC unless upgraded.
 
@@ -99,7 +99,7 @@ The [Render Blueprint](render.yaml) defines a Docker web service and private man
 
 ## AI usage
 
-See [AI_LOG.md](AI_LOG.md). The full interaction export and narrated walkthrough are outstanding submission items.
+See [AI_LOG.md](AI_LOG.md). The full interaction export remains outstanding.
 
 ## Known limitations
 
